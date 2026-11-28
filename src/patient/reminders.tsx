@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, ClipboardList, Pill, X } from 'lucide-react'
+import { Bell, CalendarDays, ChevronRight, ClipboardList, Pill, X } from 'lucide-react'
 import { useId, useRef } from 'react'
 import { Link } from 'react-router'
 import { addDays, formatDate, screeningDueDate } from '../domain/logic'
@@ -8,7 +8,8 @@ type Reminder = {
   id: string
   kind: 'screening' | 'task' | 'dose'
   title: string
-  details: string
+  due: string
+  overdue?: boolean
   to: string
 }
 
@@ -22,12 +23,12 @@ function getReminders(state: PatientState, doses: DoseInstance[], today: string,
   for (const plan of state.screenings) {
     const due = screeningDueDate(plan)
     if (!due || due > screeningLimit) continue
-    const status = due < today ? 'Vaxtı keçib' : due === today ? 'Bu gün' : 'Yaxınlaşır'
     reminders.push({
       id: plan.id,
       kind: 'screening',
       title: plan.name,
-      details: `${status} · ${formatDate(due)}`,
+      due,
+      overdue: due < today,
       to: `${examsPath}#screening-${plan.id}`,
     })
   }
@@ -38,7 +39,8 @@ function getReminders(state: PatientState, doses: DoseInstance[], today: string,
       id: task.id,
       kind: 'task',
       title: task.title,
-      details: `${task.dueAt < today ? 'Vaxtı keçib' : 'Son tarix'} · ${formatDate(task.dueAt)}`,
+      due: task.dueAt,
+      overdue: task.dueAt < today,
       to: `${examsPath}#task-${task.id}`,
     })
   }
@@ -49,7 +51,7 @@ function getReminders(state: PatientState, doses: DoseInstance[], today: string,
       id: `${dose.medication.id}-${dose.date}-${dose.time}`,
       kind: 'dose',
       title: dose.medication.name,
-      details: `Bugünkü qəbul · ${dose.time}`,
+      due: dose.time,
       to: `${prescriptionPath}#dose-${dose.medication.id}-${dose.date}-${dose.time}`,
     })
   }
@@ -73,6 +75,18 @@ export function Reminders({
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useId()
   const reminders = getReminders(state, doses, today, examsPath, prescriptionPath)
+  const groups = [
+    {
+      id: `${heading}-exams`,
+      title: 'Müayinələr',
+      items: reminders.filter(({ kind }) => kind !== 'dose').sort((a, b) => a.due.localeCompare(b.due)),
+    },
+    {
+      id: `${heading}-medications`,
+      title: 'Dərmanlar',
+      items: reminders.filter(({ kind }) => kind === 'dose'),
+    },
+  ]
 
   return (
     <>
@@ -88,40 +102,47 @@ export function Reminders({
       </button>
 
       <dialog ref={dialog} className="patient-inbox" aria-labelledby={heading}>
-        <div className="patient-inbox-content">
-          <div className="patient-inbox-heading">
-            <div>
-              <h2 id={heading}>Xatırlatmalar</h2>
-              <p>Xatırlatmalar bu demo portalında göstərilir.</p>
-            </div>
-            <button
-              type="button"
-              className="patient-header-icon"
-              aria-label="Xatırlatmaları bağla"
-              onClick={() => dialog.current?.close()}
-            >
-              <X size={21} aria-hidden="true" />
-            </button>
+        <header className="patient-inbox-heading">
+          <div>
+            <h2 id={heading}>Xatırlatmalar</h2>
+            <p>Xatırlatmalar bu demo portalında göstərilir.</p>
           </div>
+          <button
+            type="button"
+            className="patient-header-icon patient-inbox-close"
+            aria-label="Xatırlatmaları bağla"
+            onClick={() => dialog.current?.close()}
+          >
+            <X size={19} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="patient-inbox-content">
           {reminders.length ? (
-            <ul className="patient-stack" role="list">
-              {reminders.map(({ id, kind, title, details, to }) => {
-                const Icon = icons[kind]
-                return (
-                  <li key={`${kind}-${id}`}>
-                    <Link to={to} className="patient-task-link" onClick={() => dialog.current?.close()}>
-                      <span className="patient-task-calendar"><Icon size={20} aria-hidden="true" /></span>
-                      <span className="patient-task-link-copy">
-                        <strong>{title}</strong>
-                        <small>{details}</small>
-                      </span>
-                    </Link>
-                  </li>
-                )
-              })}
-            </ul>
+            groups.filter(({ items }) => items.length).map(({ id, title, items }) => (
+              <section className="patient-inbox-group" key={id} aria-labelledby={id}>
+                <h3 id={id}>{title}</h3>
+                <ul className="patient-inbox-list" role="list">
+                  {items.map(({ id, kind, title, due, overdue, to }) => {
+                    const Icon = icons[kind]
+                    return (
+                      <li key={`${kind}-${id}`}>
+                        <Link to={to} className="patient-inbox-row" onClick={() => dialog.current?.close()}>
+                          <Icon size={17} className="patient-inbox-icon" aria-hidden="true" />
+                          <span className="patient-inbox-item">
+                            <strong>{title}</strong>
+                            <time dateTime={due}>{kind === 'dose' ? due : formatDate(due)}</time>
+                          </span>
+                          {overdue && <span className="patient-inbox-overdue">Vaxtı keçib</span>}
+                          <ChevronRight size={15} className="patient-inbox-chevron" aria-hidden="true" />
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            ))
           ) : (
-            <div className="patient-empty"><p>Hazırda xatırlatma yoxdur.</p></div>
+            <p className="patient-inbox-empty">Hazırda xatırlatma yoxdur.</p>
           )}
         </div>
       </dialog>

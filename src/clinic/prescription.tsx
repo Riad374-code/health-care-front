@@ -81,7 +81,7 @@ export function ClinicPrescriptionSection({ prescriptions, adherence }: { prescr
       {active ? (
         <>
           <div className="cl-rx-caption">
-            <Status tone="green">Aktiv demo resept</Status>
+            <Status tone="success">Aktiv demo resept</Status>
             <time className="cl-faint" dateTime={active.issuedAt}>{formatDate(active.issuedAt)}</time>
           </div>
           <ul className="cl-inner-list cl-rx-orders">

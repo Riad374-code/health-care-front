@@ -33,8 +33,7 @@ export function ClinicPatientDetails() {
   const { state, setState, today } = useClinic()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const [feedback, setFeedback] = useState('')
-  const index = state.patients.findIndex((patient) => patient.id === id)
-  const patient = state.patients[index]
+  const patient = state.patients.find((record) => record.id === id)
 
   if (!patient) {
     return (
@@ -69,7 +68,7 @@ export function ClinicPatientDetails() {
       <Link to="/clinic#patients" className="cl-back">Pasiyent növbəsinə qayıt</Link>
       <header className="cl-page-heading">
         <div className="cl-patient-heading">
-          <Avatar name={patient.name} tone={index % 6} />
+          <Avatar name={patient.name} />
           <div>
             <h1>{patient.name}</h1>
             <p>{patient.age} yaş{clinician && ` · ${clinician.name}`}</p>
@@ -184,7 +183,7 @@ export function ClinicPatientDetails() {
                   <li className="cl-item" key={request.id}>
                     <div className="cl-item-top">
                       <h3>{request.kind === 'screening_contact' ? 'Müayinə üçün əlaqə' : 'Müayinə dəstəyi'}</h3>
-                      <Status tone={request.status === 'open' ? 'amber' : 'green'}>{request.status === 'open' ? 'Açıq' : 'Bağlanıb'}</Status>
+                      <Status tone={request.status === 'open' ? 'pending' : 'success'}>{request.status === 'open' ? 'Açıq' : 'Bağlanıb'}</Status>
                     </div>
                     <time className="cl-meta" dateTime={request.createdAt}>{formatTimestamp(request.createdAt)} · Əvvəlcədən yüklənmiş demo sorğu</time>
                     <p>{request.message}</p>

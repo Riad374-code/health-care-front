@@ -10,7 +10,7 @@ export function useClinic() {
   return useOutletContext<ClinicContext>()
 }
 
-type Tone = 'rose' | 'amber' | 'blue' | 'green'
+type Tone = 'attention' | 'pending' | 'info' | 'success'
 
 export function Status({ children, tone }: { children: ReactNode; tone?: Tone }) {
   return <span className="cl-status" data-tone={tone}>{children}</span>
@@ -18,9 +18,9 @@ export function Status({ children, tone }: { children: ReactNode; tone?: Tone })
 
 export function ScreeningBadge({ status }: { status: ScreeningStatus }) {
   const labels: Record<ScreeningStatus, { label: string; tone?: Tone }> = {
-    overdue: { label: 'Vaxtı keçib', tone: 'rose' },
-    today: { label: 'Bu gün', tone: 'amber' },
-    upcoming: { label: 'Gözlənilir', tone: 'green' },
+    overdue: { label: 'Vaxtı keçib', tone: 'attention' },
+    today: { label: 'Bu gün', tone: 'pending' },
+    upcoming: { label: 'Gözlənilir', tone: 'info' },
     unknown: { label: 'Dəqiqləşdirilməlidir' },
   }
   const { label, tone } = labels[status]
@@ -30,22 +30,22 @@ export function ScreeningBadge({ status }: { status: ScreeningStatus }) {
 export function TaskBadge({ task, today }: { task: CareTask; today: string }) {
   switch (task.status) {
     case 'reported_complete':
-      return <Status tone="amber">Pasiyent tamamladığını bildirib</Status>
+      return <Status tone="pending">Pasiyent tamamladığını bildirib</Status>
     case 'verified':
-      return <Status tone="green">Həkim təsdiqləyib</Status>
+      return <Status tone="success">Həkim təsdiqləyib</Status>
     case 'cancelled':
       return <Status>Ləğv edilib</Status>
     case 'pending':
-      if (task.dueAt < today) return <Status tone="rose">Vaxtı keçib</Status>
-      if (task.dueAt === today) return <Status tone="amber">Bu gün</Status>
-      return <Status tone="blue">Gözlənilir</Status>
+      if (task.dueAt < today) return <Status tone="attention">Vaxtı keçib</Status>
+      if (task.dueAt === today) return <Status tone="pending">Bu gün</Status>
+      return <Status tone="info">Gözlənilir</Status>
   }
 }
 
-export function Avatar({ name, tone }: { name: string; tone?: number }) {
+export function Avatar({ name }: { name: string }) {
   const initials = name.replace(/^Dr\.\s*/i, '').split(/\s+/).slice(0, 2)
     .map((part) => part[0]?.toLocaleUpperCase('az-Latn-AZ')).join('')
-  return <span className="cl-avatar" data-tone={tone} aria-hidden="true">{initials}</span>
+  return <span className="cl-avatar" aria-hidden="true">{initials}</span>
 }
 
 export function Panel({ title, action, description, children }: {

@@ -1,16 +1,9 @@
-import { HeartPulse } from 'lucide-react'
+import mark from '../assets/careloop-mark.png'
 
-type BrandProps = {
-  light?: boolean
-  compact?: boolean
-}
-
-export function Brand({ light = false, compact = false }: BrandProps) {
+export function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <span className={['brand', light && 'brand-light', compact && 'brand-compact'].filter(Boolean).join(' ')}>
-      <span className="brand-mark" aria-hidden="true">
-        <HeartPulse size={21} strokeWidth={2.2} />
-      </span>
+    <span className={compact ? 'brand brand-compact' : 'brand'}>
+      <img className="brand-mark" src={mark} alt="" width={40} height={40} />
       <span className="brand-wordmark">Care<span>Loop</span></span>
     </span>
   )

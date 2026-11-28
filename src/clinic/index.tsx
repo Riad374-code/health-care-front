@@ -123,7 +123,7 @@ const filters = [
 
 type Filter = (typeof filters)[number]['id']
 
-function queueRow(patient: Patient, state: ClinicState, today: string, tone: number) {
+function queueRow(patient: Patient, state: ClinicState, today: string) {
   const isPatient = (item: { patientId: string }) => item.patientId === patient.id
   const plans = state.screenings.filter((plan) => isPatient(plan) && plan.active)
     .map((plan) => ({ title: plan.name, date: screeningDueDate(plan), ownerId: plan.clinicianId, status: screeningStatus(plan, today) }))
@@ -142,7 +142,7 @@ function queueRow(patient: Patient, state: ClinicState, today: string, tone: num
   const earliestReported = awaitingReview[0]
   const nextStatus: ScreeningStatus = next?.date ? (next.date === today ? 'today' : 'upcoming') : 'unknown'
   return {
-    patient, tone, next, earliestReported, overdue, review, assistance, screeningContact,
+    patient, next, earliestReported, overdue, review, assistance, screeningContact,
     priority: overdue ? 0 : review ? 1 : assistance || screeningContact ? 2 : 3,
     nextStatus,
   }
@@ -151,7 +151,7 @@ function queueRow(patient: Patient, state: ClinicState, today: string, tone: num
 export function ClinicDashboard() {
   const { state, today } = useClinic()
   const [filter, setFilter] = useState<Filter>('all')
-  const rows = state.patients.map((patient, index) => queueRow(patient, state, today, index % 6))
+  const rows = state.patients.map((patient) => queueRow(patient, state, today))
     .sort((first, second) => first.priority - second.priority || (first.next?.date ?? '9999').localeCompare(second.next?.date ?? '9999'))
   const activeJourneys = new Set(state.tasks.filter((task) =>
     task.kind !== 'screening' && (task.status === 'pending' || task.status === 'reported_complete')).map((task) => task.patientId)).size
@@ -159,10 +159,10 @@ export function ClinicDashboard() {
   const pendingReviews = state.tasks.filter((task) => task.status === 'reported_complete').length
   const openRequests = state.requests.filter((request) => request.status === 'open' && request.kind === 'assistance').length
   const kpis = [
-    { label: 'Aktiv diaqnostik izləmələr', count: activeJourneys, icon: ListChecks, tone: 'green' },
-    { label: 'Gecikmiş profilaktik müayinələr', count: overdueScreenings, icon: CalendarX2, tone: 'rose' },
-    { label: 'Həkim baxışı gözləyənlər', count: pendingReviews, icon: ClipboardCheck, tone: 'amber' },
-    { label: 'Açıq dəstək müraciətləri', count: openRequests, icon: LifeBuoy, tone: 'blue' },
+    { label: 'Aktiv diaqnostik izləmələr', count: activeJourneys, icon: ListChecks },
+    { label: 'Gecikmiş profilaktik müayinələr', count: overdueScreenings, icon: CalendarX2, overdue: overdueScreenings > 0 },
+    { label: 'Həkim baxışı gözləyənlər', count: pendingReviews, icon: ClipboardCheck },
+    { label: 'Açıq dəstək müraciətləri', count: openRequests, icon: LifeBuoy },
   ]
   const shown = filter === 'all' ? rows : rows.filter((row) => row[filter])
 
@@ -179,9 +179,9 @@ export function ClinicDashboard() {
       </header>
 
       <section className="cl-kpis" aria-label="Klinika göstəriciləri">
-        {kpis.map(({ label, count, icon: Icon, tone }) => (
+        {kpis.map(({ label, count, icon: Icon, overdue }) => (
           <article className="cl-kpi" key={label}>
-            <span className="cl-kpi-icon" data-tone={tone}><Icon size={20} aria-hidden="true" /></span>
+            <span className="cl-kpi-icon" data-overdue={overdue || undefined}><Icon size={19} aria-hidden="true" /></span>
             <strong className="cl-kpi-count">{count}</strong>
             <span className="cl-kpi-label">{label}</span>
           </article>
@@ -189,25 +189,31 @@ export function ClinicDashboard() {
       </section>
 
       <section className="cl-panel" id="patients" aria-labelledby="clinic-queue-heading">
-        <header className="cl-panel-heading">
+        <header className="cl-panel-heading cl-queue-heading">
           <div>
             <h2 id="clinic-queue-heading">Pasiyent növbəsi</h2>
             <p>Müayinə, həkim baxışı və dəstək tələb edən pasiyentlər.</p>
           </div>
-          <span className="cl-count-label">{state.patients.length} pasiyent</span>
+          <div className="cl-filters" role="group" aria-label="Pasiyent növbəsi filtrləri">
+            {filters.map(({ id, label }) => (
+              <button key={id} className="cl-filter" type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+                {label}<span className="cl-filter-count">{id === 'all' ? rows.length : rows.filter((row) => row[id]).length}</span>
+              </button>
+            ))}
+          </div>
         </header>
-        <div className="cl-filters" role="group" aria-label="Pasiyent növbəsi filtrləri">
-          {filters.map(({ id, label }) => (
-            <button key={id} className="cl-filter" type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
-              {label}<span className="cl-filter-count">{id === 'all' ? rows.length : rows.filter((row) => row[id]).length}</span>
-            </button>
-          ))}
-        </div>
         {shown.length ? (
           <div className="cl-table-wrap" role="region" aria-labelledby="clinic-queue-heading" tabIndex={0}>
             <table className="cl-table" aria-labelledby="clinic-queue-heading">
               <thead>
-                <tr><th scope="col">Pasiyent</th><th scope="col">Növbəti müayinə</th><th scope="col">Son tarix</th><th scope="col">Vəziyyət</th><th scope="col">Məsul həkim</th><th scope="col">Əməliyyat</th></tr>
+                <tr>
+                  <th scope="col">Pasiyent</th>
+                  <th scope="col">Növbəti müayinə</th>
+                  <th scope="col">Son tarix</th>
+                  <th className="cl-status-column" scope="col">Vəziyyət</th>
+                  <th scope="col">Məsul həkim</th>
+                  <th scope="col">Əməliyyat</th>
+                </tr>
               </thead>
               <tbody>
                 {shown.map((row) => {
@@ -219,7 +225,7 @@ export function ClinicDashboard() {
                     <tr key={row.patient.id}>
                       <th scope="row">
                         <div className="cl-name-cell">
-                          <Avatar name={row.patient.name} tone={row.tone} />
+                          <Avatar name={row.patient.name} />
                           <span>{row.patient.name}<span className="cl-row-detail">{row.patient.age} yaş</span></span>
                         </div>
                       </th>
@@ -227,16 +233,18 @@ export function ClinicDashboard() {
                       <td className="cl-nowrap">{item?.date ? formatDate(item.date) : '—'}</td>
                       <td>
                         <div className="cl-statuses">
-                          {row.overdue && <Status tone="rose">Vaxtı keçib</Status>}
-                          {row.review && <Status tone="amber">Baxış gözləyir</Status>}
-                          {row.assistance && <Status tone="blue">Dəstək tələb olunur</Status>}
-                          {row.screeningContact && <Status tone="green">Əlaqə müraciəti</Status>}
+                          {row.overdue && <Status tone="attention">Vaxtı keçib</Status>}
+                          {row.review && <Status tone="pending">Baxış gözləyir</Status>}
+                          {row.assistance && <Status tone="info">Dəstək tələb olunur</Status>}
+                          {row.screeningContact && <Status tone="info">Əlaqə müraciəti</Status>}
                           {!row.overdue && !row.review && !row.assistance && !row.screeningContact && <ScreeningBadge status={row.nextStatus} />}
                         </div>
                       </td>
                       <td className="cl-nowrap">{clinician?.name ?? '—'}</td>
                       <td>
-                        <Link className="cl-button" data-small to={`/clinic/patients/${row.patient.id}`} aria-label={`${row.patient.name} · Ətraflı`}>Ətraflı</Link>
+                        <Link className="cl-row-link" to={`/clinic/patients/${row.patient.id}`} aria-label={`${row.patient.name} · Ətraflı`}>
+                          Ətraflı <ChevronRight size={14} aria-hidden="true" />
+                        </Link>
                       </td>
                     </tr>
                   )
