@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes, matchPath, useLocation } from 'react-router'
 import '@fontsource-variable/inter'
 import './styles.css'
-import { ClinicDashboard, ClinicLayout, ClinicPatientDetails, ClinicPrint } from './clinic'
+import { ClinicDashboard, ClinicLayout, ClinicPatientDetails, ClinicPatients, ClinicPrint, ClinicSchedule } from './clinic'
 import { PatientPortal } from './patient'
 import { Home } from './Home'
 import { NotFound } from './shared/DemoNotice'
@@ -11,6 +11,8 @@ import { NotFound } from './shared/DemoNotice'
 const routeTitles = [
   ['/clinic/prescriptions/:id/print', 'Rəqəmsal resept'],
   ['/clinic/patients/:id', 'Pasiyent məlumatları'],
+  ['/clinic/patients', 'Pasiyentlər'],
+  ['/clinic/schedule', 'Təqvim'],
   ['/clinic', 'Klinika paneli'],
   ['/patient/:demoToken/prescription', 'Nümunə resept'],
   ['/patient/:demoToken', 'Pasiyent portalı'],
@@ -37,6 +39,8 @@ function App() {
         <Route path="/" element={<Home />} />
         <Route path="/clinic" element={<ClinicLayout />}>
           <Route index element={<ClinicDashboard />} />
+          <Route path="schedule" element={<ClinicSchedule />} />
+          <Route path="patients" element={<ClinicPatients />} />
           <Route path="patients/:id" element={<ClinicPatientDetails />} />
           <Route path="prescriptions/:id/print" element={<ClinicPrint />} />
         </Route>

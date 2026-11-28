@@ -15,7 +15,9 @@ Open the URL printed by Vite. Use these routes to start the demo.
 | Route | Opens |
 | --- | --- |
 | `/` | Demo role selector |
-| `/clinic` | Clinic dashboard |
+| `/clinic` | Clinic overview and priority worklist |
+| `/clinic/schedule` | Seven-day clinic schedule |
+| `/clinic/patients` | Searchable patient queue |
 | `/clinic/patients/aysel` | Aysel's clinic record |
 | `/patient/aysel-demo` | Aysel's mobile portal |
 | `/patient/aysel-demo/prescription` | Bundled sample prescription |
@@ -26,7 +28,7 @@ Run `npm test` for the domain and storage tests, `npm run typecheck` for TypeScr
 ## Jury walkthrough
 
 1. Open the patient portal at a 390px viewport. Start with Aysel's overdue screening, then save a demo contact request with a question or preferred callback window. Her next action advances to preparation.
-2. Open the clinic dashboard. Use the summary cards to filter the worklist, open a seeded request or completion report directly, and scan the seven-day schedule. Search the patient table for Aysel, then verify the preloaded report and assign a follow-up.
+2. Open **İcmal** in the clinic. Use the summary cards to filter the worklist and open a seeded request or completion report. Use **Təqvim** for the seven-day schedule and **Pasiyentlər** to find Aysel. Verify the preloaded report and assign a follow-up.
 3. Return to Aysel's portal, check an item in her preparation checklist, and report completion on the diagnostic task. The care journey shows the contact request and completion report as separate pending steps.
 4. In the clinic record, create or replace a sample prescription using **Dərman A** and **Dərman B** with fixed daily times and 14- and 28-day durations. Preview the schedule, then open the print view.
 5. Open the QR's matching link to the bundled patient prescription. Mark a dose taken or missed to see the local progress update. The clinic adherence view uses its own seeded, patient-reported sample.

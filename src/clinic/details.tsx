@@ -42,7 +42,7 @@ export function ClinicPatientDetails() {
       <div className="cl-panel cl-empty">
         <h1>Pasiyent tapılmadı</h1>
         <p>Bu identifikator üzrə klinika qeydi yoxdur.</p>
-        <Link className="cl-link cl-below" to="/clinic">Klinika icmalına qayıt</Link>
+        <Link className="cl-link cl-below" to="/clinic/patients">Pasiyent növbəsinə qayıt</Link>
       </div>
     )
   }
@@ -67,7 +67,7 @@ export function ClinicPatientDetails() {
 
   return (
     <>
-      <Link to="/clinic#patients" className="cl-back">Pasiyent növbəsinə qayıt</Link>
+      <Link to="/clinic/patients" className="cl-back">Pasiyent növbəsinə qayıt</Link>
       <header className="cl-page-heading">
         <div className="cl-patient-heading">
           <Avatar name={patient.name} />
