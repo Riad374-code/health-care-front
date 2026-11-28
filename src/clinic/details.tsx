@@ -4,8 +4,10 @@ import {
 } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 import { formatDate, formatTimestamp, isCalendarDate, newId, screeningDueDate, screeningStatus } from '../domain/logic'
+import { callbackWindows } from '../domain/types'
 import type { AssistanceRequest, CareTask, Clinician, ClinicState, ScreeningPlan } from '../domain/types'
 import { Avatar, ClinicDialog, Panel, ScreeningBadge, Status, TaskBadge, useClinic } from './clinic-ui'
+import { clinicRecordId } from './overview'
 import { ClinicPrescriptionSection, PrescriptionForm } from './prescription'
 
 type Dialog = { kind: 'task'; taskKind: 'diagnostic' | 'followup' }
@@ -88,7 +90,7 @@ export function ClinicPatientDetails() {
                 {screenings.map((plan) => {
                   const due = screeningDueDate(plan)
                   return (
-                    <li className="cl-item" key={plan.id}>
+                    <li className="cl-item" key={plan.id} id={clinicRecordId('screening', plan.id)} tabIndex={-1}>
                       <div className="cl-item-top"><h3>{plan.name}</h3><ScreeningBadge status={screeningStatus(plan, today)} /></div>
                       <div className="cl-meta">{plan.source}</div>
                       <dl className="cl-data-pair">
@@ -118,7 +120,7 @@ export function ClinicPatientDetails() {
                 {tasks.map((task) => {
                   const owner = state.clinicians.find(({ id }) => id === task.ownerId)
                   return (
-                    <li className="cl-item" key={task.id}>
+                    <li className="cl-item" key={task.id} id={clinicRecordId('task', task.id)} tabIndex={-1}>
                       <div className="cl-item-top"><h3>{task.title}</h3><TaskBadge task={task} today={today} /></div>
                       <div className="cl-meta">
                         <span><CalendarDays size={13} aria-hidden="true" /> Son tarix {formatDate(task.dueAt)}</span>
@@ -180,13 +182,18 @@ export function ClinicPatientDetails() {
             {requests.length === 0 ? <div className="cl-empty">Dəstək müraciəti yoxdur.</div> : (
               <ul className="cl-inner-list">
                 {requests.map((request) => (
-                  <li className="cl-item" key={request.id}>
+                  <li className="cl-item" key={request.id} id={clinicRecordId('request', request.id)} tabIndex={-1}>
                     <div className="cl-item-top">
                       <h3>{request.kind === 'screening_contact' ? 'Müayinə üçün əlaqə' : 'Müayinə dəstəyi'}</h3>
                       <Status tone={request.status === 'open' ? 'pending' : 'success'}>{request.status === 'open' ? 'Açıq' : 'Bağlanıb'}</Status>
                     </div>
                     <time className="cl-meta" dateTime={request.createdAt}>{formatTimestamp(request.createdAt)} · Əvvəlcədən yüklənmiş demo sorğu</time>
                     <p>{request.message}</p>
+                    {request.callbackWindow && (
+                      <div className="cl-meta">
+                        Uyğun əlaqə vaxtı · {callbackWindows.find(({ value }) => value === request.callbackWindow)?.label}
+                      </div>
+                    )}
                     {request.response && <div className="cl-alert-message"><strong>Klinika cavabı</strong><p>{request.response}</p></div>}
                     {request.status === 'open' && (
                       <div className="cl-actions">

@@ -197,6 +197,7 @@ export function makeClinicSeed(now = new Date()): ClinicState {
       {
         id: 'clinic-aysel-screening-request', patientId: 'aysel', kind: 'screening_contact',
         screeningId: 'aysel-preventive', status: 'open', createdAt: timestamp(-2, 11),
+        callbackWindow: 'afternoon',
         message: 'Pasiyent profilaktik baxış üçün klinika ilə əlaqə saxlamaq istəyir.',
       },
       {

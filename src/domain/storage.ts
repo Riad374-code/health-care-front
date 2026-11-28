@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { isCalendarDate, isClockTime, validateMedication } from './logic'
 import { makeClinicSeed, makePatientSeed } from './seed'
+import { callbackWindows } from './types'
 import type { ClinicState, MedicationOrder, PatientState } from './types'
 
 export const CLINIC_STORAGE_KEY = 'careloop-clinic-v1'
@@ -67,6 +68,7 @@ const request: Check = (value) => hasFields(value, {
   message: text, status: oneOf('open', 'resolved'), createdAt: timestamp,
 }, {
   screeningId: nonBlank, taskId: nonBlank, response: text, resolvedAt: timestamp,
+  callbackWindow: oneOf(...callbackWindows.map(({ value }) => value)),
 })
 const event: Check = (value) => hasFields(value, {
   id: nonBlank, patientId: nonBlank, title: nonBlank, occurredAt: timestamp,
@@ -86,6 +88,8 @@ export function isPatientState(value: unknown): value is PatientState {
   return hasFields(value, {
     patient, clinician, screenings: listOf(screening), tasks: listOf(task),
     prescription, doseLogs: listOf(doseLog), requests: listOf(request),
+  }, {
+    preparationChecks: listOf((item) => hasFields(item, { taskId: nonBlank, item: nonBlank })),
   })
 }
 

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import {
-  CalendarDays, CalendarX2, ChevronRight, ClipboardCheck, LayoutDashboard,
-  LifeBuoy, ListChecks, Repeat2, RotateCcw, UsersRound,
+  CalendarDays, ChevronRight, LayoutDashboard, Repeat2, RotateCcw, Search, UsersRound,
 } from 'lucide-react'
 import { Link, Outlet, useLocation, useMatch } from 'react-router'
 import { Brand } from '../shared/Brand'
@@ -9,6 +8,8 @@ import { formatDate, localDate, screeningDueDate, screeningStatus } from '../dom
 import { useClinicStore } from '../domain/storage'
 import type { ClinicState, Patient, ScreeningStatus } from '../domain/types'
 import { Avatar, ScreeningBadge, Status, useClinic } from './clinic-ui'
+import { clinicOverview, clinicRecordId } from './overview'
+import { ClinicOverviewPanels } from './overview-panels'
 import './clinic.css'
 
 export { ClinicPatientDetails } from './details'
@@ -43,7 +44,12 @@ export function ClinicLayout() {
 
   useEffect(() => {
     if (!location.hash) window.scrollTo(0, 0)
-  }, [location.pathname, location.hash])
+    if (detailMatch && location.hash.startsWith('#cl-')) {
+      const target = document.getElementById(location.hash.slice(1))
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'center' })
+    }
+  }, [location.pathname, location.hash, detailMatch])
 
   if (printMatch) return outlet
 
@@ -136,7 +142,7 @@ function queueRow(patient: Patient, state: ClinicState, today: string) {
   const candidates = [...plans, ...taskItems].sort((first, second) => (first.date ?? '9999').localeCompare(second.date ?? '9999'))
   const overdue = overduePlans.length > 0 || overdueTasks.length > 0
   const review = awaitingReview.length > 0
-  const assistance = requests.some(({ kind }) => kind === 'assistance')
+  const assistance = requests.find(({ kind }) => kind === 'assistance')
   const screeningContact = requests.some(({ kind }) => kind === 'screening_contact')
   const next = candidates[0]
   const earliestReported = awaitingReview[0]
@@ -151,20 +157,13 @@ function queueRow(patient: Patient, state: ClinicState, today: string) {
 export function ClinicDashboard() {
   const { state, today } = useClinic()
   const [filter, setFilter] = useState<Filter>('all')
+  const [query, setQuery] = useState('')
+  const overview = clinicOverview(state, today)
   const rows = state.patients.map((patient) => queueRow(patient, state, today))
     .sort((first, second) => first.priority - second.priority || (first.next?.date ?? '9999').localeCompare(second.next?.date ?? '9999'))
-  const activeJourneys = new Set(state.tasks.filter((task) =>
-    task.kind !== 'screening' && (task.status === 'pending' || task.status === 'reported_complete')).map((task) => task.patientId)).size
-  const overdueScreenings = state.screenings.filter((plan) => plan.active && screeningStatus(plan, today) === 'overdue').length
-  const pendingReviews = state.tasks.filter((task) => task.status === 'reported_complete').length
-  const openRequests = state.requests.filter((request) => request.status === 'open' && request.kind === 'assistance').length
-  const kpis = [
-    { label: 'Aktiv diaqnostik izləmələr', count: activeJourneys, icon: ListChecks },
-    { label: 'Gecikmiş profilaktik müayinələr', count: overdueScreenings, icon: CalendarX2, overdue: overdueScreenings > 0 },
-    { label: 'Həkim baxışı gözləyənlər', count: pendingReviews, icon: ClipboardCheck },
-    { label: 'Açıq dəstək müraciətləri', count: openRequests, icon: LifeBuoy },
-  ]
-  const shown = filter === 'all' ? rows : rows.filter((row) => row[filter])
+  const normalizedQuery = query.trim().normalize().toLocaleLowerCase('az')
+  const matching = rows.filter(({ patient }) => patient.name.normalize().toLocaleLowerCase('az').includes(normalizedQuery))
+  const shown = filter === 'all' ? matching : matching.filter((row) => row[filter])
 
   return (
     <>
@@ -178,15 +177,7 @@ export function ClinicDashboard() {
         </time>
       </header>
 
-      <section className="cl-kpis" aria-label="Klinika göstəriciləri">
-        {kpis.map(({ label, count, icon: Icon, overdue }) => (
-          <article className="cl-kpi" key={label}>
-            <span className="cl-kpi-icon" data-overdue={overdue || undefined}><Icon size={19} aria-hidden="true" /></span>
-            <strong className="cl-kpi-count">{count}</strong>
-            <span className="cl-kpi-label">{label}</span>
-          </article>
-        ))}
-      </section>
+      <ClinicOverviewPanels overview={overview} today={today} />
 
       <section className="cl-panel" id="patients" aria-labelledby="clinic-queue-heading">
         <header className="cl-panel-heading cl-queue-heading">
@@ -194,14 +185,20 @@ export function ClinicDashboard() {
             <h2 id="clinic-queue-heading">Pasiyent növbəsi</h2>
             <p>Müayinə, həkim baxışı və dəstək tələb edən pasiyentlər.</p>
           </div>
-          <div className="cl-filters" role="group" aria-label="Pasiyent növbəsi filtrləri">
-            {filters.map(({ id, label }) => (
-              <button key={id} className="cl-filter" type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
-                {label}<span className="cl-filter-count">{id === 'all' ? rows.length : rows.filter((row) => row[id]).length}</span>
-              </button>
-            ))}
-          </div>
+          <search className="cl-patient-search">
+            <label htmlFor="clinic-patient-search" className="cl-sr-only">Pasiyent axtar</label>
+            <Search size={17} aria-hidden="true" />
+            <input id="clinic-patient-search" type="search" placeholder="Pasiyent axtar" value={query}
+              onChange={(event) => setQuery(event.target.value)} />
+          </search>
         </header>
+        <div className="cl-filters cl-table-filters" role="group" aria-label="Pasiyent növbəsi filtrləri">
+          {filters.map(({ id, label }) => (
+            <button key={id} className="cl-filter" type="button" aria-pressed={filter === id} onClick={() => setFilter(id)}>
+              {label}<span className="cl-filter-count">{id === 'all' ? matching.length : matching.filter((row) => row[id]).length}</span>
+            </button>
+          ))}
+        </div>
         {shown.length ? (
           <div className="cl-table-wrap" role="region" aria-labelledby="clinic-queue-heading" tabIndex={0}>
             <table className="cl-table" aria-labelledby="clinic-queue-heading">
@@ -221,6 +218,10 @@ export function ClinicDashboard() {
                     ? { title: row.earliestReported.title, date: row.earliestReported.dueAt, ownerId: row.earliestReported.ownerId }
                     : row.next
                   const clinician = state.clinicians.find(({ id }) => id === (item?.ownerId ?? row.patient.clinicianId))
+                  const work = overview.worklist.find((entry) => entry.patientId === row.patient.id
+                    && (filter === 'all' || entry.kind === filter
+                      || (filter === 'assistance' && row.assistance && entry.id === clinicRecordId('request', row.assistance.id))))
+                  const action = work ? { overdue: 'Bax', review: 'Yoxla', requests: 'Cavab ver' }[work.kind] : 'Ətraflı'
                   return (
                     <tr key={row.patient.id}>
                       <th scope="row">
@@ -242,8 +243,9 @@ export function ClinicDashboard() {
                       </td>
                       <td className="cl-nowrap">{clinician?.name ?? '—'}</td>
                       <td>
-                        <Link className="cl-row-link" to={`/clinic/patients/${row.patient.id}`} aria-label={`${row.patient.name} · Ətraflı`}>
-                          Ətraflı <ChevronRight size={14} aria-hidden="true" />
+                        <Link className="cl-row-link" to={work?.to ?? `/clinic/patients/${row.patient.id}`}
+                          aria-label={[action, row.patient.name, work?.title].filter(Boolean).join(' · ')}>
+                          {action} <ChevronRight size={14} aria-hidden="true" />
                         </Link>
                       </td>
                     </tr>
@@ -253,7 +255,7 @@ export function ClinicDashboard() {
             </table>
           </div>
         ) : (
-          <div className="cl-empty"><strong>Pasiyent tapılmadı</strong><p>Seçilmiş vəziyyət üzrə açıq qeyd yoxdur.</p></div>
+          <div className="cl-empty"><strong>Pasiyent tapılmadı</strong><p>Axtarışı və ya seçilmiş filtri dəyişin.</p></div>
         )}
         <footer className="cl-table-footer" role="status">{shown.length} / {state.patients.length} pasiyent göstərilir</footer>
       </section>

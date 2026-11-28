@@ -15,7 +15,9 @@ import { usePatientStore } from '../domain/storage'
 import type { AssistanceRequest, CareTask, DoseInstance, DoseLog, ScreeningPlan } from '../domain/types'
 import { Brand } from '../shared/Brand'
 import { DemoNotice, NotFound } from '../shared/DemoNotice'
-import { DateLabel, ScreeningCard, TaskCard, taskKinds } from './care'
+import { DateLabel, ScreeningCard, TaskCard } from './care'
+import { ContactRequest, type ContactDetails } from './contact-request'
+import { CareJourney, NextAction, patientJourney } from './journey'
 import { CourseCard, DoseCard } from './medications'
 import { Reminders } from './reminders'
 import './patient.css'
@@ -59,6 +61,7 @@ function PatientWorkspace() {
   const tab = prescriptionPage ? 'meds' : new URLSearchParams(search).get('tab') === 'exams' ? 'exams' : 'home'
   const [clockRevision, refreshClock] = useReducer((value: number) => value + 1, 0)
   const [notice, setNotice] = useState('')
+  const [contactPlan, setContactPlan] = useState<ScreeningPlan | null>(null)
   const now = new Date()
   const today = localDate(now)
   const doses = dailyDoses(state.prescription.medications, today, state.doseLogs, now)
@@ -97,27 +100,28 @@ function PatientWorkspace() {
     .sort((first, second) => (screeningDueDate(first) ?? '9999-12-31')
       .localeCompare(screeningDueDate(second) ?? '9999-12-31'))
   const tasks = [...state.tasks].sort((first, second) => first.dueAt.localeCompare(second.dueAt))
-  const upcomingTasks = tasks.filter((task) => task.status === 'pending').slice(0, 2)
+  const journey = patientJourney(state, screenings, today, examsPath)
   const logged = doses.filter((dose) => dose.status === 'taken' || dose.status === 'missed').length
   const nameParts = state.patient.name.split(' ')
   const initials = nameParts.filter(Boolean).slice(0, 2).map((part) => part[0]).join('')
 
   function screeningRequested(plan: ScreeningPlan) {
-    return state.requests.some((item) => item.screeningId === plan.id && item.status === 'open')
+    return state.requests.find((item) => item.screeningId === plan.id && item.status === 'open')
   }
 
   function taskHelpRequested(task: CareTask) {
     return state.requests.some((item) => item.taskId === task.id && item.status === 'open')
   }
 
-  function requestHelp(kind: AssistanceRequest['kind'], targetId: string) {
+  function requestHelp(kind: AssistanceRequest['kind'], targetId: string, contact?: ContactDetails) {
     const isScreening = kind === 'screening_contact'
     const request: AssistanceRequest = {
       id: newId('patient-request'),
       patientId: state.patient.id,
       kind,
       ...(isScreening ? { screeningId: targetId } : { taskId: targetId }),
-      message: isScreening ? 'Müayinə üçün əlaqə müraciəti' : 'Müayinə tapşırığı üzrə dəstək',
+      message: isScreening ? contact?.question ?? '' : 'Müayinə tapşırığı üzrə dəstək',
+      callbackWindow: contact?.callbackWindow,
       status: 'open',
       createdAt: new Date().toISOString(),
     }
@@ -131,6 +135,20 @@ function PatientWorkspace() {
     setNotice(isScreening
       ? 'Müayinə müraciəti yalnız bu brauzerdə qeyd edildi.'
       : 'Dəstək müraciəti yalnız bu brauzerdə qeyd edildi.')
+  }
+
+  function checkPreparation(taskId: string, item: string, checked: boolean) {
+    setState((current) => {
+      const checks = current.preparationChecks ?? []
+      const exists = checks.some((record) => record.taskId === taskId && record.item === item)
+      if (exists === checked) return current
+      return {
+        ...current,
+        preparationChecks: checked
+          ? [...checks, { taskId, item }]
+          : checks.filter((record) => record.taskId !== taskId || record.item !== item),
+      }
+    })
   }
 
   function reportTask(taskId: string) {
@@ -223,37 +241,11 @@ function PatientWorkspace() {
 
           {tab === 'home' && (
             <>
-              {screenings[0] ? (
-                <ScreeningCard plan={screenings[0]} today={today} requested={screeningRequested(screenings[0])}
-                  onRequest={() => requestHelp('screening_contact', screenings[0].id)} featured />
-              ) : (
-                <section className="patient-empty">
-                  <h2>Profilaktik müayinələr</h2>
-                  <p>Aktiv müayinə planı yoxdur.</p>
-                </section>
-              )}
-
-              <section className="patient-section" aria-labelledby="patient-upcoming">
-                <div className="patient-section-title">
-                  <h2 id="patient-upcoming">Növbəti addımlar</h2>
-                  <Link className="patient-inline-link" to={examsPath}>Hamısına bax</Link>
-                </div>
-                {upcomingTasks.length ? (
-                  <ul className="patient-stack" role="list">
-                    {upcomingTasks.map((task) => (
-                      <li key={task.id}>
-                        <Link to={`${examsPath}#task-${task.id}`} className="patient-task-link">
-                          <span className="patient-task-calendar"><CalendarDays size={21} aria-hidden="true" /></span>
-                          <span className="patient-task-link-copy">
-                            <strong>{task.title}</strong>
-                            <small>{taskKinds[task.kind]} · <DateLabel value={task.dueAt} /></small>
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                ) : <div className="patient-empty"><p>Gözləyən müayinə tapşırığı yoxdur.</p></div>}
-              </section>
+              <div className="patient-next-area">
+                {notice && <p className="patient-action-feedback" aria-hidden="true">{notice}</p>}
+                <NextAction step={journey.next} onContact={setContactPlan} />
+              </div>
+              <CareJourney {...journey} />
 
               <Link to={prescriptionPath} className="patient-med-link">
                 <span className="patient-med-mark"><Pill size={21} aria-hidden="true" /></span>
@@ -274,7 +266,7 @@ function PatientWorkspace() {
                     {screenings.map((plan) => (
                       <li key={plan.id}>
                         <ScreeningCard plan={plan} today={today} requested={screeningRequested(plan)}
-                          onRequest={() => requestHelp('screening_contact', plan.id)} />
+                          onRequest={() => setContactPlan(plan)} />
                       </li>
                     ))}
                   </ul>
@@ -288,7 +280,9 @@ function PatientWorkspace() {
                     {tasks.map((task) => (
                       <li key={task.id}>
                         <TaskCard task={task} today={today} helpRequested={taskHelpRequested(task)}
-                          onReport={() => reportTask(task.id)} onHelp={() => requestHelp('assistance', task.id)} />
+                          onReport={() => reportTask(task.id)} onHelp={() => requestHelp('assistance', task.id)}
+                          checkedItems={(state.preparationChecks ?? []).filter((check) => check.taskId === task.id).map(({ item }) => item)}
+                          onCheck={(item, checked) => checkPreparation(task.id, item, checked)} />
                       </li>
                     ))}
                   </ol>
@@ -340,6 +334,14 @@ function PatientWorkspace() {
             </>
           )}
         </main>
+
+        {contactPlan && (
+          <ContactRequest plan={contactPlan} onClose={() => setContactPlan(null)}
+            onSubmit={(details) => {
+              requestHelp('screening_contact', contactPlan.id, details)
+              setContactPlan(null)
+            }} />
+        )}
 
         <nav className="patient-nav" aria-label="Pasiyent menyusu">
           {tabs.map(({ key, label, to, icon: Icon }) => (

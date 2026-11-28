@@ -1,6 +1,5 @@
 import {
   CalendarDays,
-  CalendarHeart,
   Check,
   CircleCheck,
   ClipboardList,
@@ -9,9 +8,10 @@ import {
 } from 'lucide-react'
 import { useId } from 'react'
 import { addDays, formatDate, screeningDueDate, screeningStatus } from '../domain/logic'
-import type { CareTask, ScreeningPlan } from '../domain/types'
+import { callbackWindows } from '../domain/types'
+import type { AssistanceRequest, CareTask, ScreeningPlan } from '../domain/types'
 
-export const taskKinds: Record<CareTask['kind'], string> = {
+const taskKinds: Record<CareTask['kind'], string> = {
   screening: 'Profilaktik müayinə',
   preparation: 'Hazırlıq',
   diagnostic: 'Diaqnostika',
@@ -38,37 +38,29 @@ export function ScreeningCard({
   today,
   requested,
   onRequest,
-  featured = false,
 }: {
   plan: ScreeningPlan
   today: string
-  requested: boolean
+  requested?: AssistanceRequest
   onRequest: () => void
-  featured?: boolean
 }) {
   const status = screeningLabel(plan, today)
   const due = screeningDueDate(plan)
-  const Heading = featured ? 'h2' : 'h3'
   const headingId = useId()
+  const callback = callbackWindows.find(({ value }) => value === requested?.callbackWindow)
 
   return (
     <article
-      className={featured ? 'patient-screening-feature' : 'patient-card'}
+      className="patient-card"
       id={`screening-${plan.id}`}
       aria-labelledby={headingId}
       tabIndex={-1}
     >
       <div className="patient-card-top">
-        {featured && (
-          <p className="patient-feature-label">
-            <CalendarHeart size={17} aria-hidden="true" />
-            Profilaktik müayinə
-          </p>
-        )}
         <span className={`patient-pill patient-pill--${status.style}`}>{status.label}</span>
       </div>
       <div className="patient-card-copy">
-        <Heading id={headingId}>{plan.name}</Heading>
+        <h3 id={headingId}>{plan.name}</h3>
         <p>Həkiminizin profilaktik müayinə planına əsasən.</p>
       </div>
       <dl className="patient-screening-dates">
@@ -84,16 +76,18 @@ export function ScreeningCard({
       <button
         type="button"
         className="patient-action patient-action--primary"
-        aria-disabled={requested || undefined}
+        aria-disabled={Boolean(requested) || undefined}
         onClick={() => { if (!requested) onRequest() }}
       >
         {requested ? <Check size={17} aria-hidden="true" /> : <MessageCircle size={17} aria-hidden="true" />}
         {requested ? 'Müraciət qeyd edildi' : 'Müayinə üçün müraciət et'}
       </button>
       {requested && (
-        <p className="patient-action-feedback">
-          Müraciət yalnız bu brauzerdə demo qeydi kimi saxlanıldı.
-        </p>
+        <div className="patient-request-summary">
+          <p>Müraciət yalnız bu brauzerdə demo qeydi kimi saxlanıldı.</p>
+          {callback && <p>Uyğun əlaqə vaxtı · {callback.label}</p>}
+          {requested.message && <p>{requested.message}</p>}
+        </div>
       )}
     </article>
   )
@@ -114,17 +108,24 @@ export function TaskCard({
   helpRequested,
   onReport,
   onHelp,
+  checkedItems,
+  onCheck,
 }: {
   task: CareTask
   today: string
   helpRequested: boolean
   onReport: () => void
   onHelp: () => void
+  checkedItems: string[]
+  onCheck: (item: string, checked: boolean) => void
 }) {
   const status = taskLabel(task, today)
   const canReport = task.status === 'pending'
   const isReported = task.status === 'reported_complete'
   const headingId = useId()
+  const preparationItems = task.kind === 'preparation'
+    ? [...new Set(task.instructions.trim().split(/(?<=[.!?])\s+|\n+/u).filter(Boolean))]
+    : []
 
   return (
     <article className="patient-card patient-task-card" id={`task-${task.id}`} aria-labelledby={headingId} tabIndex={-1}>
@@ -142,7 +143,17 @@ export function TaskCard({
           Son tarix <DateLabel value={task.dueAt} />
         </p>
       </div>
-      {task.instructions && <p className="patient-instructions">{task.instructions}</p>}
+      {preparationItems.length ? (
+        <fieldset className="patient-checklist">
+          <legend>Hazırlıq siyahısı</legend>
+          {preparationItems.map((item) => (
+            <label key={item}>
+              <input type="checkbox" checked={checkedItems.includes(item)} onChange={(event) => onCheck(item, event.target.checked)} />
+              <span>{item}</span>
+            </label>
+          ))}
+        </fieldset>
+      ) : task.instructions && <p className="patient-instructions">{task.instructions}</p>}
       {(canReport || isReported) && (
         <div className="patient-card-actions">
           <button

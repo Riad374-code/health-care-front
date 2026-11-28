@@ -73,6 +73,14 @@ export type DoseLog = {
   recordedAt: string
 }
 
+export const callbackWindows = [
+  { value: 'morning', label: 'Səhər (09:00–12:00)' },
+  { value: 'afternoon', label: 'Günorta (12:00–15:00)' },
+  { value: 'late', label: 'Günortadan sonra (15:00–18:00)' },
+] as const
+
+export type CallbackWindow = (typeof callbackWindows)[number]['value']
+
 export type AssistanceRequest = {
   id: string
   patientId: string
@@ -80,6 +88,7 @@ export type AssistanceRequest = {
   screeningId?: string
   taskId?: string
   message: string
+  callbackWindow?: CallbackWindow
   status: 'open' | 'resolved'
   createdAt: string
   response?: string
@@ -113,6 +122,7 @@ export type PatientState = {
   prescription: Prescription
   doseLogs: DoseLog[]
   requests: AssistanceRequest[]
+  preparationChecks?: { taskId: string; item: string }[]
 }
 
 export type ScreeningStatus = 'overdue' | 'today' | 'upcoming' | 'unknown'

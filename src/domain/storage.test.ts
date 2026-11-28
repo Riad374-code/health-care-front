@@ -71,6 +71,28 @@ describe('role-local browser storage', () => {
     expect(restarted.reset().state.screenings[0].nextDueDate).toBe('2026-11-28')
   })
 
+  it('loads older patient data and keeps preparation and callback details across reloads', () => {
+    const { getStorage, rows } = memoryStorage()
+    const legacy = makePatientSeed(now)
+    rows.set(PATIENT_STORAGE_KEY, JSON.stringify(legacy))
+    const adapter = () => createRoleStorage(PATIENT_STORAGE_KEY, () => makePatientSeed(now), isPatientState, getStorage)
+    const first = adapter()
+    expect(first.load().state).toEqual(legacy)
+
+    const saved = first.update((state) => ({
+      ...state,
+      preparationChecks: [{ taskId: 'aysel-preparation', item: 'Sənədləri hazırlayın.' }],
+      requests: [{
+        id: 'request-demo', kind: 'screening_contact', patientId: state.patient.id,
+        screeningId: state.screenings[0].id, message: 'Qısa sual', callbackWindow: 'afternoon',
+        status: 'open', createdAt: now.toISOString(),
+      }],
+    }))
+    expect(adapter().load().state).toEqual(saved.state)
+    expect(adapter().reset().state.requests).toEqual([])
+    expect(adapter().load().state.preparationChecks).toBeUndefined()
+  })
+
   it('preserves a dose logged in a second tab when the first tab makes a later edit', () => {
     const { getStorage, writes } = memoryStorage()
     const firstTab = createRoleStorage(PATIENT_STORAGE_KEY, () => makePatientSeed(now), isPatientState, getStorage)
